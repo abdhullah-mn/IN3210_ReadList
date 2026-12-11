@@ -1,113 +1,173 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# ReadList
 
-# Getting Started
+ReadList is an offline-first books and reading application created for **IN3210 Mobile Applications Development — Assignment 2**.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+- Student index: `234001R`
+- Application: ReadList
+- Domain: Books and Reading
+- Mandatory twist: Offline-first
 
-## Step 1: Start Metro
+## Features
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- Validated login and simulated registration using DummyJSON
+- Secure session storage and restoration with React Native Keychain
+- Separate anonymous and authenticated navigation flows
+- A 20-book fiction feed from Open Library
+- Work details loaded from a typed book ID
+- Per-user favourites available from Home and Details
+- Persisted favourites, book list, and previously opened details
+- Offline banner, cache-first fallbacks, and automatic refresh after reconnection
+- Loading, error, retry, empty, and missing-data states
+- Responsive one/two-column layouts and accessible touch targets
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Technology
+
+- React Native CLI 0.89, React 19, and TypeScript 6
+- React Navigation 7 with native stacks and bottom tabs
+- Redux Toolkit, RTK Query, and React Redux
+- React Hook Form and Zod
+- React Native Keychain, AsyncStorage, and NetInfo
+- Feather icons
+- Jest and React Native Testing Library
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 22.11 or newer and npm
+- Android Studio with Android SDK Platform 37 and Build Tools 37.0.0
+- An Android emulator or API 24+ device
+- A compatible JDK. JDK 17 is the conservative React Native recommendation; use the JDK configured for the Android build in this repository if it has been validated locally.
+- `ANDROID_HOME` pointing to the Android SDK, with `platform-tools` and `emulator` available on `PATH`
+
+iOS requires macOS and Xcode and cannot be built on Windows. This React Native 0.89 project uses Swift Package Manager initially. After adding or changing native packages, run `npx react-native spm update` on macOS and rebuild. If a selected native package cannot be integrated with SwiftPM, migrate the entire iOS project to CocoaPods rather than mixing package managers.
+
+### Install and run
 
 ```sh
-# Using npm
+npm install
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+In a second terminal:
 
 ```sh
-# Using npm
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
+On a configured macOS environment, use `npm run ios`.
 
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
+Native packages require a complete native rebuild; Fast Refresh alone is not sufficient after installation.
+
+### Android compatibility note
+
+React Native 0.89 uses Kotlin 2.3.21. AsyncStorage 3.1.1's bundled Kotlin-to-KSP lookup predates KSP2's independent version numbering, so `android/gradle.properties` scopes `AsyncStorage_kspVersion=2.3.15` to that library. This keeps the Room compiler compatible without downgrading the project's Kotlin plugin. Remove the override only after a future AsyncStorage release supplies a compatible mapping and a native build has been revalidated.
+
+## Demo authentication
+
+Use the seeded DummyJSON account:
+
+```text
+Username: emilys
+Password: emilyspass
+```
+
+The Login screen includes a **Use demo account** action that fills these credentials.
+
+Registration calls DummyJSON's simulated `POST /users/add` endpoint. DummyJSON does not persist newly added users, so the application clearly reports that registration is a demonstration and returns to Login. A newly registered username cannot subsequently authenticate.
+
+## Architecture
+
+The project uses a small feature-based structure:
+
+```text
+src/
+├── app/             # Store, typed hooks, providers, and bootstrap
+├── components/      # Reusable accessible UI components
+├── features/
+│   ├── auth/        # API, validation, secure session, and screens
+│   ├── books/       # Open Library API, normalization, cache, and screens
+│   ├── connectivity/# NetInfo state and reconnect behaviour
+│   └── favourites/  # Per-user state, storage, and screen
+├── navigation/      # Typed stacks and tabs
+└── theme/           # Shared design tokens
+```
+
+RTK Query owns current network data. Small Redux slices own authentication status, connectivity, favourites, and explicit offline snapshots. The app avoids repository layers, dependency injection, and `redux-persist` to keep the assignment architecture easy to follow.
+
+Navigation sends only `{bookId: string}` to the Details screen. Details performs its own work request and uses cached detail or summary data when offline.
+
+## APIs
+
+### DummyJSON
+
+- `POST https://dummyjson.com/auth/login`
+- `POST https://dummyjson.com/auth/refresh`
+- `POST https://dummyjson.com/users/add`
+
+Network requests use a 12-second timeout. Passwords and tokens are never stored in Redux or AsyncStorage.
+
+### Open Library
+
+- `GET https://openlibrary.org/search.json` for the fiction feed
+- `GET https://openlibrary.org/works/{bookId}.json` for details
+- `https://covers.openlibrary.org` for cover images
+
+API responses are normalized before reaching the UI. Optional authors, covers, dates, descriptions, and subjects are handled safely, and invalid work IDs are discarded.
+
+## Persistence and offline behaviour
+
+The versioned Keychain service is:
+
+```text
+com.readlist.auth.v1
+```
+
+AsyncStorage uses these versioned keys:
+
+```text
+@readlist/v1/books:last-list
+@readlist/v1/books:details
+@readlist/v1/favourites:{userId}
+```
+
+At startup, the app restores connectivity, the secure session, cached books, and the authenticated user's favourites before showing the main navigation. A valid expired session is refreshed online. If it expires offline, cached reading data remains available and authentication refresh is retried after reconnection.
+
+The last successful list and up to 50 recently opened details are cached. Favourite snapshots contain enough book metadata to remain useful without a network connection. Offline favourite changes persist immediately and synchronize across Home, Details, and Favourites.
+
+Cover image binaries are not stored in AsyncStorage. A cover may remain visible through the operating system's image cache; otherwise the app shows a local-style placeholder state.
+
+Malformed or incompatible stored JSON is treated as empty data rather than crashing. Logout removes the secure session and in-memory user state while retaining that user's stored favourites for a later login.
+
+## Validation
+
+Run all local quality checks with:
 
 ```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
+npm run lint
+npm run typecheck
+npm run test:ci
 ```
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+The automated suite covers:
 
-```sh
-npx react-native spm update
-```
+- login and registration validation
+- Open Library response normalization and invalid records
+- favourite add/remove and user-specific hydration
+- valid and corrupt secure-session restoration
+- cached Home and Details behaviour while offline
+- exactly-once book invalidation after reconnection
+- an accessible shared UI interaction
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+Native modules and network boundaries are mocked; tests do not depend on live APIs. The current suite contains 14 passing tests across 6 suites. An Android debug APK also builds successfully with the New Architecture and Hermes enabled.
 
-```sh
-npx react-native spm add --deintegrate
-```
+## Known boundaries
 
-#### Using CocoaPods instead
+- Home is a fixed 20-item fiction feed; search, filtering, and pagination are outside the assignment scope.
+- Registration is an honest simulated operation because DummyJSON does not persist users.
+- Offline support covers normalized metadata, details, and favourites, but not guaranteed cover-image binaries.
+- There is no backend synchronization, deep linking, analytics, or background synchronization.
+- Dark mode is optional and is intentionally deferred until the mandatory behaviour has been manually accepted.
+- Android is the locally supported target. iOS must be built and smoke-tested on macOS/Xcode before claiming iOS release readiness.
 
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
-
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
-
-To switch an existing app from Swift Package Manager to CocoaPods, run:
-
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
-
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+See [AI_USAGE.md](AI_USAGE.md) for the development-assistance declaration.

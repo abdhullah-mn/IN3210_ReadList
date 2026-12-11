@@ -3,11 +3,11 @@
  */
 
 import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
-import App from '../App';
+import {render, screen} from '@testing-library/react-native';
+import {AppButton} from '../src/components/AppButton';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
-  });
+test('renders an accessible primary action', async () => {
+  await render(<AppButton label="Retry" onPress={jest.fn()} />);
+
+  expect(screen.getByRole('button', {name: 'Retry'})).toBeOnTheScreen();
 });
