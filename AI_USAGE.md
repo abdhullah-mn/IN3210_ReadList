@@ -33,7 +33,7 @@ npm run typecheck
 npm run test:ci
 ```
 
-An Android debug build was completed successfully after validating native autolinking and the scoped AsyncStorage/KSP compatibility setting. iOS validation cannot be performed in the current Windows environment and must be completed later on macOS with Xcode.
+An Android debug build was completed successfully after validating native autolinking and the scoped AsyncStorage/KSP compatibility setting. Android is the submission target. The checked-in iOS project uses CocoaPods, but iOS validation cannot be performed in the current Windows environment and would require macOS with Xcode.
 
 Tests use mocks for Keychain, AsyncStorage, NetInfo, icons, and API boundaries. They do not claim that live third-party services or every device-specific behaviour have been verified.
 

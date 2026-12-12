@@ -40,7 +40,7 @@ ReadList is an offline-first books and reading application created for **IN3210 
 - A compatible JDK. JDK 17 is the conservative React Native recommendation; use the JDK configured for the Android build in this repository if it has been validated locally.
 - `ANDROID_HOME` pointing to the Android SDK, with `platform-tools` and `emulator` available on `PATH`
 
-iOS requires macOS and Xcode and cannot be built on Windows. This React Native 0.89 project uses Swift Package Manager initially. After adding or changing native packages, run `npx react-native spm update` on macOS and rebuild. If a selected native package cannot be integrated with SwiftPM, migrate the entire iOS project to CocoaPods rather than mixing package managers.
+iOS requires macOS and Xcode and cannot be built on Windows. The checked-in iOS project is configured for CocoaPods. It has not been validated in this Windows environment and is outside the assessed Android-only submission target.
 
 ### Install and run
 
@@ -55,7 +55,17 @@ In a second terminal:
 npm run android
 ```
 
-On a configured macOS environment, use `npm run ios`.
+For an optional iOS build on a configured macOS environment, install the checked-in CocoaPods dependencies before running the app:
+
+```sh
+bundle install
+cd ios
+bundle exec pod install
+cd ..
+npm run ios
+```
+
+An iOS build has not been verified for this submission.
 
 Native packages require a complete native rebuild; Fast Refresh alone is not sufficient after installation.
 
@@ -159,7 +169,7 @@ The automated suite covers:
 - exactly-once book invalidation after reconnection
 - an accessible shared UI interaction
 
-Native modules and network boundaries are mocked; tests do not depend on live APIs. The current suite contains 14 passing tests across 6 suites. An Android debug APK also builds successfully with the New Architecture and Hermes enabled.
+Native modules and network boundaries are mocked; tests do not depend on live APIs. The current suite contains 18 passing tests across 8 suites. An Android debug APK also builds successfully with the New Architecture and Hermes enabled.
 
 ## Known boundaries
 
@@ -168,6 +178,6 @@ Native modules and network boundaries are mocked; tests do not depend on live AP
 - Offline support covers normalized metadata, details, and favourites, but not guaranteed cover-image binaries.
 - There is no backend synchronization, deep linking, analytics, or background synchronization.
 - Dark mode is optional and is intentionally deferred until the mandatory behaviour has been manually accepted.
-- Android is the locally supported target. iOS must be built and smoke-tested on macOS/Xcode before claiming iOS release readiness.
+- Android is the assessed and locally supported target. The CocoaPods-based iOS project remains unverified and must be built and smoke-tested on macOS/Xcode before claiming iOS release readiness.
 
 See [AI_USAGE.md](AI_USAGE.md) for the development-assistance declaration.
