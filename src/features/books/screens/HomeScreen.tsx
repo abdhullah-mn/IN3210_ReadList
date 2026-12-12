@@ -1,35 +1,67 @@
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {useNavigation} from '@react-navigation/native';
-import {useMemo} from 'react';
-import {FlatList, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
-import {useAppDispatch, useAppSelector} from '../../../app/hooks';
-import {AppButton} from '../../../components/AppButton';
-import {BookCard} from '../../../components/BookCard';
-import {ScreenState} from '../../../components/ScreenState';
-import type {AppStackParamList} from '../../../navigation/navigationTypes';
-import {colors, layout, spacing, typography} from '../../../theme/tokens';
-import {authApi} from '../../auth/authApi';
-import {setAnonymous} from '../../auth/authSlice';
-import {clearSession} from '../../auth/sessionStorage';
-import {clearFavourites, toggleFavourite} from '../../favourites/favouritesSlice';
-import {booksApi, useGetBooksQuery} from '../booksApi';
+import { Feather } from '@react-native-vector-icons/feather/static';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useMemo } from 'react';
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useAppDispatch, useAppSelector } from '../../../app/hooks';
+import { Avatar } from '../../../components/Avatar';
+import { BookCard } from '../../../components/BookCard';
+import { ScreenState } from '../../../components/ScreenState';
+import { TabScreen } from '../../../components/TabScreen';
+import type { AppStackParamList } from '../../../navigation/navigationTypes';
+import { useAppTheme } from '../../../theme/ThemeProvider';
+import {
+  fontFamilies,
+  layout,
+  radii,
+  spacing,
+  typography,
+  type ThemeColors,
+} from '../../../theme/tokens';
+import { toggleFavourite } from '../../favourites/favouritesSlice';
+import { useGetBooksQuery } from '../booksApi';
 
 type Navigation = NativeStackNavigationProp<AppStackParamList>;
+
+function greetingForHour(hour: number) {
+  if (hour < 12) {
+    return 'Good morning';
+  }
+  if (hour < 18) {
+    return 'Good afternoon';
+  }
+  return 'Good evening';
+}
 
 export function HomeScreen() {
   const navigation = useNavigation<Navigation>();
   const dispatch = useAppDispatch();
-  const {width} = useWindowDimensions();
-  const columns = width >= layout.tabletBreakpoint ? 2 : 1;
+  const { width } = useWindowDimensions();
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme.colors), [theme]);
+  const columns = width >= layout.tabletBreakpoint ? 3 : 2;
+  const availableWidth =
+    Math.min(width, layout.maxContentWidth) - spacing.xl * 2;
+  const itemWidth = (availableWidth - spacing.md * (columns - 1)) / columns;
+  const itemStyle = { width: itemWidth };
   const networkStatus = useAppSelector(state => state.connectivity.status);
   const cachedBooks = useAppSelector(state => state.booksCache.list);
   const cachedAt = useAppSelector(state => state.booksCache.listCachedAt);
   const favourites = useAppSelector(state => state.favourites.items);
   const user = useAppSelector(state => state.auth.user);
   const isOffline = networkStatus === 'offline';
-  const {data, error, isLoading, isFetching, refetch} = useGetBooksQuery(undefined, {
-    skip: isOffline,
-  });
+  const { data, error, isLoading, isFetching, refetch } = useGetBooksQuery(
+    undefined,
+    {
+      skip: isOffline,
+    },
+  );
   const books = data ?? cachedBooks;
   const isSavedCopy = !data && cachedBooks.length > 0;
   const savedLabel = useMemo(() => {
@@ -37,25 +69,17 @@ export function HomeScreen() {
       return null;
     }
     const date = new Date(cachedAt);
-    return Number.isNaN(date.getTime()) ? 'Showing saved books' : `Saved ${date.toLocaleString()}`;
+    return Number.isNaN(date.getTime())
+      ? 'Showing your saved catalogue'
+      : `Saved ${date.toLocaleString()}`;
   }, [cachedAt, isSavedCopy]);
+  const greeting = greetingForHour(new Date().getHours());
 
-  const logout = async () => {
-    try {
-      await clearSession();
-    } finally {
-      dispatch(clearFavourites());
-      dispatch(authApi.util.resetApiState());
-      dispatch(booksApi.util.resetApiState());
-      dispatch(setAnonymous(undefined));
-    }
-  };
-
-  let stateContent = null;
+  let emptyState = null;
   if (isLoading && books.length === 0) {
-    stateContent = <ScreenState title="Loading your book list" loading />;
+    emptyState = <ScreenState title="Curating your book list" loading />;
   } else if (error && books.length === 0) {
-    stateContent = (
+    emptyState = (
       <ScreenState
         title="Books could not be loaded"
         message="Check your connection and try again."
@@ -66,98 +90,199 @@ export function HomeScreen() {
       />
     );
   } else if (books.length === 0) {
-    stateContent = (
+    emptyState = (
       <ScreenState
         title={isOffline ? 'No saved books yet' : 'No books found'}
         message={
           isOffline
-            ? 'Connect once to load the fiction catalogue for offline use.'
+            ? 'Connect once to save the fiction catalogue for offline reading.'
             : 'Open Library returned an empty catalogue. Pull to refresh.'
         }
-        icon={isOffline ? 'wifi-off' : 'book'}
+        icon={isOffline ? 'wifi-off' : 'book-open'}
       />
     );
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.accountHeader}>
-        <Text style={styles.eyebrow}>HELLO {user?.firstName.toUpperCase()}</Text>
-        <AppButton label="Sign out" icon="log-out" variant="ghost" onPress={logout} />
-      </View>
-      {stateContent ?? (
-        <FlatList
-          key={columns}
-          data={books}
-          numColumns={columns}
-          keyExtractor={book => book.id}
-          columnWrapperStyle={columns > 1 ? styles.row : undefined}
-          contentContainerStyle={styles.listContent}
-          refreshing={isFetching && !isLoading}
-          onRefresh={() => {
-            if (!isOffline) {
-              refetch();
-            }
-          }}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <View style={styles.headerText}>
-                <Text style={styles.title}>Discover fiction</Text>
-                <Text style={styles.subtitle}>A focused list of books from Open Library.</Text>
-                {savedLabel ? <Text style={styles.saved}>{savedLabel}</Text> : null}
-                {error && books.length > 0 ? (
-                  <Text accessibilityRole="alert" style={styles.saved}>
-                    Refresh failed — the saved list is still available.
-                  </Text>
-                ) : null}
+    <TabScreen>
+      <FlatList
+        key={columns}
+        data={books}
+        numColumns={columns}
+        keyExtractor={book => book.id}
+        columnWrapperStyle={styles.row}
+        contentContainerStyle={styles.listContent}
+        refreshing={isFetching && !isLoading}
+        onRefresh={() => {
+          if (!isOffline) {
+            refetch();
+          }
+        }}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <View style={styles.profileHeader}>
+              <Avatar
+                imageUri={user?.image}
+                firstName={user?.firstName}
+                lastName={user?.lastName}
+                accessibilityLabel={`${
+                  user?.firstName || 'Reader'
+                } profile picture`}
+              />
+              <View style={styles.greetingText}>
+                <Text style={styles.eyebrow}>WELCOME BACK</Text>
+                <Text style={styles.greeting}>
+                  {greeting}, {user?.firstName || 'reader'}
+                </Text>
               </View>
             </View>
-          }
-          renderItem={({item}) => (
-            <View style={styles.item}>
-              <BookCard
-                book={item}
-                isFavourite={Boolean(favourites[item.id])}
-                onPress={() => navigation.navigate('BookDetails', {bookId: item.id})}
-                onToggleFavourite={() => dispatch(toggleFavourite(item))}
-              />
+
+            <View style={styles.discoveryBanner}>
+              <View style={styles.bannerCopy}>
+                <Text style={styles.bannerEyebrow}>EDITOR'S SHELF</Text>
+                <Text style={styles.bannerTitle}>
+                  Stories worth discovering
+                </Text>
+                <Text style={styles.bannerBody}>
+                  {books.length > 0
+                    ? `${books.length} fiction picks ready to explore.`
+                    : 'A focused fiction collection from Open Library.'}
+                </Text>
+              </View>
+              <View style={styles.bannerIcon}>
+                <Feather
+                  name="book-open"
+                  size={30}
+                  color={theme.colors.onPrimary}
+                />
+              </View>
             </View>
-          )}
-        />
-      )}
-    </View>
+
+            <View style={styles.sectionHeading}>
+              <View>
+                <Text style={styles.title}>Discover fiction</Text>
+                <Text style={styles.subtitle}>
+                  Thoughtful reads for your next chapter.
+                </Text>
+              </View>
+              <Feather name="compass" size={24} color={theme.colors.accent} />
+            </View>
+            {savedLabel ? <Text style={styles.saved}>{savedLabel}</Text> : null}
+            {error && books.length > 0 ? (
+              <Text accessibilityRole="alert" style={styles.saved}>
+                Refresh failed — your saved list is still available.
+              </Text>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={emptyState ?? undefined}
+        renderItem={({ item }) => (
+          <View style={[styles.item, itemStyle]}>
+            <BookCard
+              book={item}
+              isFavourite={Boolean(favourites[item.id])}
+              onPress={() =>
+                navigation.navigate('BookDetails', { bookId: item.id })
+              }
+              onToggleFavourite={() => dispatch(toggleFavourite(item))}
+            />
+          </View>
+        )}
+      />
+    </TabScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {flex: 1, backgroundColor: colors.background},
-  listContent: {padding: spacing.lg, gap: spacing.md},
-  row: {gap: spacing.md},
-  item: {flex: 1, marginBottom: spacing.md},
-  accountHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  header: {
-    marginBottom: spacing.xl,
-  },
-  headerText: {gap: spacing.xs},
-  eyebrow: {
-    flex: 1,
-    color: colors.primary,
-    fontSize: typography.caption,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-  title: {color: colors.text, fontSize: typography.title, fontWeight: '900'},
-  subtitle: {color: colors.textMuted, fontSize: typography.body},
-  saved: {
-    color: colors.warning,
-    fontSize: typography.caption,
-    marginTop: spacing.xs,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    listContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
+      padding: spacing.xl,
+      paddingBottom: spacing.xxxl,
+    },
+    row: { gap: spacing.md },
+    item: { marginBottom: spacing.lg },
+    header: { gap: spacing.lg, marginBottom: spacing.xl },
+    profileHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    greetingText: { flex: 1, gap: spacing.xs },
+    eyebrow: {
+      color: colors.accent,
+      fontSize: typography.caption,
+      fontWeight: '900',
+      letterSpacing: 1.4,
+    },
+    greeting: {
+      color: colors.text,
+      fontFamily: fontFamilies.display,
+      fontSize: typography.heading,
+      fontWeight: '800',
+    },
+    discoveryBanner: {
+      minHeight: 168,
+      overflow: 'hidden',
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: spacing.xl,
+      borderRadius: radii.xl,
+      backgroundColor: colors.primary,
+    },
+    bannerCopy: { flex: 1, gap: spacing.sm },
+    bannerEyebrow: {
+      color: colors.accent,
+      fontSize: typography.caption,
+      fontWeight: '900',
+      letterSpacing: 1.5,
+    },
+    bannerTitle: {
+      color: colors.onPrimary,
+      fontFamily: fontFamilies.display,
+      fontSize: typography.title,
+      fontWeight: '800',
+      lineHeight: 36,
+    },
+    bannerBody: {
+      color: colors.onPrimary,
+      fontSize: typography.small,
+      lineHeight: 20,
+    },
+    bannerIcon: {
+      width: 72,
+      height: 72,
+      marginLeft: spacing.md,
+      borderRadius: radii.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.overlay,
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
+    sectionHeading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    title: {
+      color: colors.text,
+      fontFamily: fontFamilies.display,
+      fontSize: typography.title,
+      fontWeight: '800',
+    },
+    subtitle: {
+      color: colors.textMuted,
+      fontSize: typography.small,
+      marginTop: spacing.xs,
+    },
+    saved: {
+      color: colors.warning,
+      fontSize: typography.caption,
+      fontWeight: '700',
+    },
+  });
+}

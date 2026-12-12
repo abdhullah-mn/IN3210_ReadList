@@ -1,19 +1,22 @@
-import NetInfo, {type NetInfoState} from '@react-native-community/netinfo';
-import {configureStore} from '@reduxjs/toolkit';
-import {act, render, screen} from '@testing-library/react-native';
-import type {ComponentProps} from 'react';
-import {Provider} from 'react-redux';
-import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {authReducer, setAuthenticated} from '../src/features/auth/authSlice';
-import {booksApi} from '../src/features/books/booksApi';
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { configureStore } from '@reduxjs/toolkit';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ComponentProps } from 'react';
+import * as Keychain from 'react-native-keychain';
+import { Provider } from 'react-redux';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { OfflineBanner } from '../src/components/OfflineBanner';
+import { authReducer, setAuthenticated } from '../src/features/auth/authSlice';
+import { booksApi } from '../src/features/books/booksApi';
 import {
   booksCacheReducer,
   hydrateBooksCache,
 } from '../src/features/books/booksCacheSlice';
-import {BookDetailsScreen} from '../src/features/books/screens/BookDetailsScreen';
-import {HomeScreen} from '../src/features/books/screens/HomeScreen';
-import type {BookSummary} from '../src/features/books/types';
-import {ConnectivityManager} from '../src/features/connectivity/ConnectivityManager';
+import { BookDetailsScreen } from '../src/features/books/screens/BookDetailsScreen';
+import { HomeScreen } from '../src/features/books/screens/HomeScreen';
+import type { BookSummary } from '../src/features/books/types';
+import { ConnectivityManager } from '../src/features/connectivity/ConnectivityManager';
 import {
   connectivityReducer,
   setConnectivityStatus,
@@ -22,10 +25,12 @@ import {
   favouritesLoaded,
   favouritesReducer,
 } from '../src/features/favourites/favouritesSlice';
-import {OfflineBanner} from '../src/components/OfflineBanner';
+import { ProfileScreen } from '../src/features/profile/ProfileScreen';
+import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { THEME_PREFERENCE_KEY } from '../src/theme/themeStorage';
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({navigate: jest.fn()}),
+  useNavigation: () => ({ navigate: jest.fn() }),
 }));
 
 const book: BookSummary = {
@@ -59,9 +64,9 @@ function createTestStore(books: BookSummary[] = [book]) {
       getDefaultMiddleware().concat(booksApi.middleware),
   });
 
-  testStore.dispatch(setAuthenticated({user}));
+  testStore.dispatch(setAuthenticated({ user }));
   testStore.dispatch(setConnectivityStatus('offline'));
-  testStore.dispatch(favouritesLoaded({userId: user.id, favourites: []}));
+  testStore.dispatch(favouritesLoaded({ userId: user.id, favourites: [] }));
   testStore.dispatch(
     hydrateBooksCache({
       list: books,
@@ -74,8 +79,8 @@ function createTestStore(books: BookSummary[] = [book]) {
 }
 
 const safeAreaMetrics = {
-  frame: {x: 0, y: 0, width: 390, height: 844},
-  insets: {top: 24, left: 0, right: 0, bottom: 0},
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 24, left: 0, right: 0, bottom: 0 },
 };
 
 describe('offline behaviour', () => {
@@ -93,22 +98,78 @@ describe('offline behaviour', () => {
       </Provider>,
     );
 
-    expect(screen.getByText('Offline — showing saved books')).toBeOnTheScreen();
+    expect(screen.getByText(/Offline/)).toBeOnTheScreen();
     expect(screen.getByText('Fantastic Mr Fox')).toBeOnTheScreen();
     expect(screen.getByText(/Saved/)).toBeOnTheScreen();
   });
 
-  test('keeps Sign out accessible when offline Home has no cached books', async () => {
+  test('renders a useful empty Home state without account actions', async () => {
     const testStore = createTestStore([]);
 
     await render(
       <Provider store={testStore}>
-        <HomeScreen />
+        <SafeAreaProvider initialMetrics={safeAreaMetrics}>
+          <HomeScreen />
+        </SafeAreaProvider>
       </Provider>,
     );
 
     expect(screen.getByText('No saved books yet')).toBeOnTheScreen();
-    expect(screen.getByRole('button', {name: 'Sign out'})).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', { name: 'Sign out' }),
+    ).not.toBeOnTheScreen();
+  });
+
+  test('keeps Sign out accessible in Profile and clears the secure session', async () => {
+    const testStore = createTestStore();
+    await AsyncStorage.clear();
+    testStore.dispatch(
+      favouritesLoaded({
+        userId: user.id,
+        favourites: [{ ...book, favouritedAt: '2026-12-12T10:00:00.000Z' }],
+      }),
+    );
+
+    await render(
+      <Provider store={testStore}>
+        <SafeAreaProvider initialMetrics={safeAreaMetrics}>
+          <ThemeProvider>
+            <ProfileScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </Provider>,
+    );
+
+    expect(screen.getByText('Emily Johnson')).toBeOnTheScreen();
+    expect(screen.getByText('1')).toBeOnTheScreen();
+    expect(screen.getByText('saved favourite')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('radio', { name: 'System appearance' }).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole('radio', { name: 'Dark appearance' }));
+    });
+    expect(
+      screen.getByRole('radio', { name: 'Dark appearance' }).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+    await expect(AsyncStorage.getItem(THEME_PREFERENCE_KEY)).resolves.toBe(
+      'dark',
+    );
+
+    const signOutButton = screen.getByRole('button', { name: 'Sign out' });
+
+    await act(async () => {
+      fireEvent.press(signOutButton);
+      await Promise.resolve();
+    });
+
+    expect(Keychain.resetGenericPassword).toHaveBeenCalledWith({
+      service: 'com.readlist.auth.v1',
+    });
+    expect(testStore.getState().auth.status).toBe('anonymous');
   });
 
   test('shows a saved summary when full details were not cached', async () => {
@@ -117,20 +178,24 @@ describe('offline behaviour', () => {
       route: {
         key: 'BookDetails-test',
         name: 'BookDetails',
-        params: {bookId: book.id},
+        params: { bookId: book.id },
       },
       navigation: {},
     } as ComponentProps<typeof BookDetailsScreen>;
 
     await render(
       <Provider store={testStore}>
-        <BookDetailsScreen {...props} />
+        <SafeAreaProvider initialMetrics={safeAreaMetrics}>
+          <BookDetailsScreen {...props} />
+        </SafeAreaProvider>
       </Provider>,
     );
 
     expect(screen.getByText('Fantastic Mr Fox')).toBeOnTheScreen();
     expect(
-      screen.getByText('Full details are unavailable offline. Showing the saved summary.'),
+      screen.getByText(
+        'Full details are unavailable offline. Showing the saved summary.',
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -164,13 +229,15 @@ describe('offline behaviour', () => {
       type: 'wifi',
       isConnected: true,
       isInternetReachable: true,
-      details: {isConnectionExpensive: false, ssid: null, bssid: null},
+      details: { isConnectionExpensive: false, ssid: null, bssid: null },
     } as NetInfoState;
 
     await act(() => connectionListener?.(offline));
     await act(() => connectionListener?.(online));
     await act(() => connectionListener?.(online));
 
-    expect(dispatched.filter(booksApi.util.invalidateTags.match)).toHaveLength(1);
+    expect(dispatched.filter(booksApi.util.invalidateTags.match)).toHaveLength(
+      1,
+    );
   });
 });

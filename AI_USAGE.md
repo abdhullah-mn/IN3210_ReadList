@@ -16,6 +16,8 @@ AI assistance was used as a development aid for:
 - identifying library compatibility and native configuration concerns
 - drafting TypeScript, React Native, Redux Toolkit, RTK Query, navigation, form-validation, persistence, and connectivity code
 - drafting automated tests and native-module mocks
+- developing the semantic Light, Dark, and System theme architecture
+- refining the editorial UI, responsive book grids, profile experience, safe areas, and accessibility states
 - reviewing edge cases such as malformed storage, missing API fields, expired offline sessions, duplicate reconnect events, and per-user favourites
 - preparing the project documentation
 
@@ -36,6 +38,8 @@ npm run test:ci
 An Android debug build was completed successfully after validating native autolinking and the scoped AsyncStorage/KSP compatibility setting. Android is the submission target. The checked-in iOS project uses CocoaPods, but iOS validation cannot be performed in the current Windows environment and would require macOS with Xcode.
 
 Tests use mocks for Keychain, AsyncStorage, NetInfo, icons, and API boundaries. They do not claim that live third-party services or every device-specific behaviour have been verified.
+
+The final redesign was additionally checked for persisted appearance behaviour, avatar and cover fallbacks, password visibility controls, Profile sign out, Android safe-area ownership, offline catalogue rendering, and responsive layouts. Visual choices were reviewed against the assignment's usability and accessibility requirements rather than accepted without inspection.
 
 ## Limitations and disclosure
 

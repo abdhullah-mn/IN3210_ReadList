@@ -1,53 +1,78 @@
-import {useNavigation} from '@react-navigation/native';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {FlatList, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
-import {useAppDispatch, useAppSelector} from '../../app/hooks';
-import {BookCard} from '../../components/BookCard';
-import {ScreenState} from '../../components/ScreenState';
-import type {AppStackParamList} from '../../navigation/navigationTypes';
-import {colors, layout, spacing, typography} from '../../theme/tokens';
-import {toggleFavourite} from './favouritesSlice';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useMemo } from 'react';
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { BookCard } from '../../components/BookCard';
+import { ScreenState } from '../../components/ScreenState';
+import { TabScreen } from '../../components/TabScreen';
+import type { AppStackParamList } from '../../navigation/navigationTypes';
+import { useAppTheme } from '../../theme/ThemeProvider';
+import {
+  fontFamilies,
+  layout,
+  spacing,
+  typography,
+  type ThemeColors,
+} from '../../theme/tokens';
+import { toggleFavourite } from './favouritesSlice';
 
 type Navigation = NativeStackNavigationProp<AppStackParamList>;
 
 export function FavouritesScreen() {
   const navigation = useNavigation<Navigation>();
   const dispatch = useAppDispatch();
-  const {width} = useWindowDimensions();
-  const columns = width >= layout.tabletBreakpoint ? 2 : 1;
-  const {items, status, persistenceError} = useAppSelector(state => state.favourites);
+  const { width } = useWindowDimensions();
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme.colors), [theme]);
+  const columns = width >= layout.tabletBreakpoint ? 3 : 2;
+  const availableWidth =
+    Math.min(width, layout.maxContentWidth) - spacing.xl * 2;
+  const itemWidth = (availableWidth - spacing.md * (columns - 1)) / columns;
+  const itemStyle = { width: itemWidth };
+  const { items, status, persistenceError } = useAppSelector(
+    state => state.favourites,
+  );
   const favourites = Object.values(items).sort((left, right) =>
     right.favouritedAt.localeCompare(left.favouritedAt),
   );
 
-  if (status === 'loading') {
-    return <ScreenState title="Loading favourites" loading />;
-  }
-
-  if (favourites.length === 0) {
-    return (
+  const emptyState =
+    status === 'loading' ? (
+      <ScreenState title="Loading favourites" loading />
+    ) : (
       <ScreenState
-        title="No favourites yet"
-        message="Tap the heart on Home or Book Details to build your offline reading list."
+        title="Your shelf is waiting"
+        message="Tap the heart on Discover or Book Details to build an offline reading list."
         icon="heart"
       />
     );
-  }
 
   return (
-    <View style={styles.screen}>
+    <TabScreen>
       <FlatList
         key={columns}
         data={favourites}
         numColumns={columns}
         keyExtractor={book => book.id}
-        columnWrapperStyle={columns > 1 ? styles.row : undefined}
+        columnWrapperStyle={styles.row}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.title}>Your favourites</Text>
+            <Text style={styles.eyebrow}>YOUR COLLECTION</Text>
+            <Text style={styles.title}>Saved favourites</Text>
             <Text style={styles.subtitle}>
-              Saved per account and available without a connection.
+              {favourites.length > 0
+                ? `${favourites.length} ${
+                    favourites.length === 1 ? 'book' : 'books'
+                  } available on your personal shelf.`
+                : 'Books you love, kept ready for your next reading moment.'}
             </Text>
             {persistenceError ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -56,28 +81,57 @@ export function FavouritesScreen() {
             ) : null}
           </View>
         }
-        renderItem={({item}) => (
-          <View style={styles.item}>
+        ListEmptyComponent={emptyState}
+        renderItem={({ item }) => (
+          <View style={[styles.item, itemStyle]}>
             <BookCard
               book={item}
               isFavourite
-              onPress={() => navigation.navigate('BookDetails', {bookId: item.id})}
+              onPress={() =>
+                navigation.navigate('BookDetails', { bookId: item.id })
+              }
               onToggleFavourite={() => dispatch(toggleFavourite(item))}
             />
           </View>
         )}
       />
-    </View>
+    </TabScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {flex: 1, backgroundColor: colors.background},
-  listContent: {padding: spacing.lg},
-  row: {gap: spacing.md},
-  item: {flex: 1, marginBottom: spacing.md},
-  header: {gap: spacing.xs, marginBottom: spacing.xl},
-  title: {color: colors.text, fontSize: typography.title, fontWeight: '900'},
-  subtitle: {color: colors.textMuted, fontSize: typography.body},
-  error: {color: colors.danger, fontSize: typography.small, marginTop: spacing.sm},
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    listContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
+      padding: spacing.xl,
+      paddingBottom: spacing.xxxl,
+    },
+    row: { gap: spacing.md },
+    item: { marginBottom: spacing.lg },
+    header: { gap: spacing.sm, marginBottom: spacing.xl },
+    eyebrow: {
+      color: colors.accent,
+      fontSize: typography.caption,
+      fontWeight: '900',
+      letterSpacing: 1.5,
+    },
+    title: {
+      color: colors.text,
+      fontFamily: fontFamilies.display,
+      fontSize: typography.display,
+      fontWeight: '800',
+    },
+    subtitle: {
+      color: colors.textMuted,
+      fontSize: typography.body,
+      lineHeight: 24,
+    },
+    error: {
+      color: colors.danger,
+      fontSize: typography.small,
+      marginTop: spacing.sm,
+    },
+  });
+}
