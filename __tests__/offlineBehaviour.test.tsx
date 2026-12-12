@@ -46,7 +46,7 @@ const user = {
   image: null,
 };
 
-function createTestStore() {
+function createTestStore(books: BookSummary[] = [book]) {
   const testStore = configureStore({
     reducer: {
       auth: authReducer,
@@ -64,8 +64,8 @@ function createTestStore() {
   testStore.dispatch(favouritesLoaded({userId: user.id, favourites: []}));
   testStore.dispatch(
     hydrateBooksCache({
-      list: [book],
-      listCachedAt: '2026-12-11T10:00:00.000Z',
+      list: books,
+      listCachedAt: books.length > 0 ? '2026-12-11T10:00:00.000Z' : null,
       details: {},
     }),
   );
@@ -96,6 +96,19 @@ describe('offline behaviour', () => {
     expect(screen.getByText('Offline — showing saved books')).toBeOnTheScreen();
     expect(screen.getByText('Fantastic Mr Fox')).toBeOnTheScreen();
     expect(screen.getByText(/Saved/)).toBeOnTheScreen();
+  });
+
+  test('keeps Sign out accessible when offline Home has no cached books', async () => {
+    const testStore = createTestStore([]);
+
+    await render(
+      <Provider store={testStore}>
+        <HomeScreen />
+      </Provider>,
+    );
+
+    expect(screen.getByText('No saved books yet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', {name: 'Sign out'})).toBeOnTheScreen();
   });
 
   test('shows a saved summary when full details were not cached', async () => {
