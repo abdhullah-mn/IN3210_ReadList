@@ -21,6 +21,10 @@ const booksCacheSlice = createSlice({
       return action.payload;
     },
     cacheBookList(state, action: PayloadAction<BookSummary[]>) {
+      if (action.payload.length === 0) {
+        return;
+      }
+
       state.list = action.payload;
       state.listCachedAt = new Date().toISOString();
     },

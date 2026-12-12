@@ -1,13 +1,7 @@
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useNavigation} from '@react-navigation/native';
 import {useMemo} from 'react';
-import {
-  FlatList,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import {FlatList, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
 import {useAppDispatch, useAppSelector} from '../../../app/hooks';
 import {AppButton} from '../../../components/AppButton';
 import {BookCard} from '../../../components/BookCard';
@@ -57,12 +51,11 @@ export function HomeScreen() {
     }
   };
 
+  let stateContent = null;
   if (isLoading && books.length === 0) {
-    return <ScreenState title="Loading your book list" loading />;
-  }
-
-  if (error && books.length === 0) {
-    return (
+    stateContent = <ScreenState title="Loading your book list" loading />;
+  } else if (error && books.length === 0) {
+    stateContent = (
       <ScreenState
         title="Books could not be loaded"
         message="Check your connection and try again."
@@ -72,10 +65,8 @@ export function HomeScreen() {
         onAction={() => refetch()}
       />
     );
-  }
-
-  if (books.length === 0) {
-    return (
+  } else if (books.length === 0) {
+    stateContent = (
       <ScreenState
         title={isOffline ? 'No saved books yet' : 'No books found'}
         message={
@@ -90,53 +81,50 @@ export function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <FlatList
-        key={columns}
-        data={books}
-        numColumns={columns}
-        keyExtractor={book => book.id}
-        columnWrapperStyle={columns > 1 ? styles.row : undefined}
-        contentContainerStyle={styles.listContent}
-        refreshing={isFetching && !isLoading}
-        onRefresh={() => {
-          if (!isOffline) {
-            refetch();
-          }
-        }}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text style={styles.eyebrow}>HELLO {user?.firstName.toUpperCase()}</Text>
-              <Text style={styles.title}>Discover fiction</Text>
-              <Text style={styles.subtitle}>
-                A focused list of books from Open Library.
-              </Text>
-              {savedLabel ? <Text style={styles.saved}>{savedLabel}</Text> : null}
-              {error && books.length > 0 ? (
-                <Text accessibilityRole="alert" style={styles.saved}>
-                  Refresh failed — the saved list is still available.
-                </Text>
-              ) : null}
+      <View style={styles.accountHeader}>
+        <Text style={styles.eyebrow}>HELLO {user?.firstName.toUpperCase()}</Text>
+        <AppButton label="Sign out" icon="log-out" variant="ghost" onPress={logout} />
+      </View>
+      {stateContent ?? (
+        <FlatList
+          key={columns}
+          data={books}
+          numColumns={columns}
+          keyExtractor={book => book.id}
+          columnWrapperStyle={columns > 1 ? styles.row : undefined}
+          contentContainerStyle={styles.listContent}
+          refreshing={isFetching && !isLoading}
+          onRefresh={() => {
+            if (!isOffline) {
+              refetch();
+            }
+          }}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <View style={styles.headerText}>
+                <Text style={styles.title}>Discover fiction</Text>
+                <Text style={styles.subtitle}>A focused list of books from Open Library.</Text>
+                {savedLabel ? <Text style={styles.saved}>{savedLabel}</Text> : null}
+                {error && books.length > 0 ? (
+                  <Text accessibilityRole="alert" style={styles.saved}>
+                    Refresh failed — the saved list is still available.
+                  </Text>
+                ) : null}
+              </View>
             </View>
-            <AppButton
-              label="Sign out"
-              icon="log-out"
-              variant="ghost"
-              onPress={logout}
-            />
-          </View>
-        }
-        renderItem={({item}) => (
-          <View style={styles.item}>
-            <BookCard
-              book={item}
-              isFavourite={Boolean(favourites[item.id])}
-              onPress={() => navigation.navigate('BookDetails', {bookId: item.id})}
-              onToggleFavourite={() => dispatch(toggleFavourite(item))}
-            />
-          </View>
-        )}
-      />
+          }
+          renderItem={({item}) => (
+            <View style={styles.item}>
+              <BookCard
+                book={item}
+                isFavourite={Boolean(favourites[item.id])}
+                onPress={() => navigation.navigate('BookDetails', {bookId: item.id})}
+                onToggleFavourite={() => dispatch(toggleFavourite(item))}
+              />
+            </View>
+          )}
+        />
+      )}
     </View>
   );
 }
@@ -146,15 +134,20 @@ const styles = StyleSheet.create({
   listContent: {padding: spacing.lg, gap: spacing.md},
   row: {gap: spacing.md},
   item: {flex: 1, marginBottom: spacing.md},
-  header: {
+  accountHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  header: {
     marginBottom: spacing.xl,
   },
-  headerText: {flex: 1, gap: spacing.xs},
+  headerText: {gap: spacing.xs},
   eyebrow: {
+    flex: 1,
     color: colors.primary,
     fontSize: typography.caption,
     fontWeight: '900',
@@ -162,5 +155,9 @@ const styles = StyleSheet.create({
   },
   title: {color: colors.text, fontSize: typography.title, fontWeight: '900'},
   subtitle: {color: colors.textMuted, fontSize: typography.body},
-  saved: {color: colors.warning, fontSize: typography.caption, marginTop: spacing.xs},
+  saved: {
+    color: colors.warning,
+    fontSize: typography.caption,
+    marginTop: spacing.xs,
+  },
 });
